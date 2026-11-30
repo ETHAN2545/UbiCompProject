@@ -35,12 +35,6 @@
         android:text="My Subscriptions" />
 
     <Button
-        android:id="@+id/surveysButton"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:text="Surveys" />
-
-    <Button
         android:id="@+id/eventsMapButton"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -51,6 +45,12 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:text="View Services Map" />
+
+    <Button
+        android:id="@+id/remindersButton"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="My Reminders" />
 
     <Button
         android:id="@+id/logoutButton"

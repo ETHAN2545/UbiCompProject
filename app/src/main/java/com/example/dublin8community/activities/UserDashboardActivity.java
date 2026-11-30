@@ -21,6 +21,7 @@ public class UserDashboardActivity extends AppCompatActivity {
     private Button eventsMapButton;
     private Button servicesMapButton;
     private Button subscriptionsButton;
+    private Button remindersButton;
     private Button logoutButton;
 
     @Override
@@ -34,6 +35,7 @@ public class UserDashboardActivity extends AppCompatActivity {
         eventsMapButton = findViewById(R.id.eventsMapButton);
         servicesMapButton = findViewById(R.id.servicesMapButton);
         subscriptionsButton = findViewById(R.id.subscriptionsButton);
+        remindersButton = findViewById(R.id.remindersButton);
         logoutButton = findViewById(R.id.logoutButton);
 
 
@@ -71,6 +73,12 @@ public class UserDashboardActivity extends AppCompatActivity {
 
             Intent intent = new Intent(UserDashboardActivity.this, MySubscriptionsActivity.class);
 
+            startActivity(intent);
+        });
+
+        remindersButton.setOnClickListener(v -> {
+            Intent intent = new Intent(UserDashboardActivity.this, MyRemindersActivity.class);
+            
             startActivity(intent);
         });
 
