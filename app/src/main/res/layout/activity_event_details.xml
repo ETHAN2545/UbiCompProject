@@ -87,6 +87,15 @@
             android:textSize="16sp"
             android:paddingBottom="20dp" />
 
+
+        <Button
+            android:id="@+id/subscribeButton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Subscribe to Event"
+            android:layout_marginTop="16dp"
+            android:layout_marginBottom="16dp" />
+
     </LinearLayout>
 
 </ScrollView>
