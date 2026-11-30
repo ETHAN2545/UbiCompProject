@@ -78,7 +78,7 @@ public class UserDashboardActivity extends AppCompatActivity {
 
         remindersButton.setOnClickListener(v -> {
             Intent intent = new Intent(UserDashboardActivity.this, MyRemindersActivity.class);
-            
+
             startActivity(intent);
         });
 
