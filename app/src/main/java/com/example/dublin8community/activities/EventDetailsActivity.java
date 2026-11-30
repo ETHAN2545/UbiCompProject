@@ -1,14 +1,21 @@
 package com.example.dublin8community.activities;
 
+import android.Manifest;
+import android.content.pm.PackageManager;
+import android.os.Build;
 import android.os.Bundle;
 import android.widget.Button;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.content.ContextCompat;
 
 import com.example.dublin8community.R;
 import com.example.dublin8community.models.Event;
+import com.example.dublin8community.utils.EventReminder;
 import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.database.DataSnapshot;
 import com.google.firebase.database.DatabaseError;
@@ -40,13 +47,26 @@ public class EventDetailsActivity extends AppCompatActivity {
     private String eventId;
     private String userId;
 
+    private Event currentEvent;
+
     private boolean isSubscribed = false;
     private boolean subscriptionRequestInProgress = false;
+
+    private ActivityResultLauncher<String> notificationPermissionLauncher;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_event_details);
+
+        notificationPermissionLauncher = registerForActivityResult(
+                new ActivityResultContracts.RequestPermission(),
+                isGranted -> {
+                    if (!isGranted) {
+                        Toast.makeText(this, "Notifications are disabled. You can enable them in Settings.", Toast.LENGTH_LONG).show();
+                    }
+                }
+        );
 
         eventNameText = findViewById(R.id.eventNameText);
         categoryText = findViewById(R.id.categoryText);
@@ -73,12 +93,9 @@ public class EventDetailsActivity extends AppCompatActivity {
         eventId = getIntent().getStringExtra("eventId");
 
         if (eventId != null) {
-
             loadEventDetails(eventId);
             checkSubscriptionStatus();
-
         } else {
-
             Toast.makeText(this, "Event not found", Toast.LENGTH_SHORT).show();
             finish();
             return;
@@ -99,42 +116,40 @@ public class EventDetailsActivity extends AppCompatActivity {
 
     private void loadEventDetails(String eventId) {
 
-        eventsRef.child(eventId).addListenerForSingleValueEvent(
-                new ValueEventListener() {
+        eventsRef.child(eventId).addListenerForSingleValueEvent(new ValueEventListener() {
 
-                    @Override
-                    public void onDataChange(DataSnapshot snapshot) {
+            @Override
+            public void onDataChange(DataSnapshot snapshot) {
 
-                        Event event = snapshot.getValue(Event.class);
+                Event event = snapshot.getValue(Event.class);
 
-                        if (event == null) {
-
-                            Toast.makeText(EventDetailsActivity.this, "Unable to load event details", Toast.LENGTH_SHORT).show();
-
-                            finish();
-                            return;
-                        }
-
-                        eventNameText.setText(event.eventName);
-                        categoryText.setText("Category: " + event.category);
-                        descriptionText.setText(event.description);
-                        locationText.setText(event.locationName);
-                        addressText.setText(event.address);
-
-                        SimpleDateFormat dateFormat = new SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.getDefault());
-
-                        startTimeText.setText("Starts: " + dateFormat.format(new Date(event.startTime)));
-
-                        endTimeText.setText("Ends: " + dateFormat.format(new Date(event.endTime)));
-                    }
-
-                    @Override
-                    public void onCancelled(DatabaseError error) {
-
-                        Toast.makeText(EventDetailsActivity.this, "Database error: " + error.getMessage(), Toast.LENGTH_LONG).show();
-                    }
+                if (event == null) {
+                    Toast.makeText(EventDetailsActivity.this, "Unable to load event details", Toast.LENGTH_SHORT).show();
+                    finish();
+                    return;
                 }
-        );
+
+                currentEvent = event;
+
+                eventNameText.setText(event.eventName);
+                categoryText.setText("Category: " + event.category);
+                descriptionText.setText(event.description);
+                locationText.setText(event.locationName);
+                addressText.setText(event.address);
+
+                SimpleDateFormat dateFormat = new SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.getDefault());
+
+                startTimeText.setText("Starts: " + dateFormat.format(new Date(event.startTime)));
+
+                endTimeText.setText("Ends: " + dateFormat.format(new Date(event.endTime)));
+            }
+
+            @Override
+            public void onCancelled(DatabaseError error) {
+
+                Toast.makeText(EventDetailsActivity.this, "Database error: " + error.getMessage(), Toast.LENGTH_LONG).show();
+            }
+        });
     }
 
     private void checkSubscriptionStatus() {
@@ -146,7 +161,6 @@ public class EventDetailsActivity extends AppCompatActivity {
                     public void onDataChange(DataSnapshot snapshot) {
 
                         isSubscribed = snapshot.exists();
-
                         updateSubscribeButton();
                     }
 
@@ -155,11 +169,15 @@ public class EventDetailsActivity extends AppCompatActivity {
 
                         Toast.makeText(EventDetailsActivity.this, "Unable to check subscription: " + error.getMessage(), Toast.LENGTH_LONG).show();
                     }
-                }
-        );
+                });
     }
 
     private void subscribeToEvent() {
+
+        if (currentEvent == null) {
+            Toast.makeText(this, "Event details are still loading. Please try again.", Toast.LENGTH_SHORT).show();
+            return;
+        }
 
         subscriptionRequestInProgress = true;
         subscribeButton.setEnabled(false);
@@ -171,22 +189,27 @@ public class EventDetailsActivity extends AppCompatActivity {
 
         subscriptionsRef.child(eventId).setValue(subscription).addOnCompleteListener(task -> {
 
-                    subscriptionRequestInProgress = false;
-                    subscribeButton.setEnabled(true);
+            subscriptionRequestInProgress = false;
+            subscribeButton.setEnabled(true);
 
-                    if (task.isSuccessful()) {
+            if (task.isSuccessful()) {
 
-                        isSubscribed = true;
+                isSubscribed = true;
+                updateSubscribeButton();
 
-                        updateSubscribeButton();
+                requestNotificationPermission();
 
-                        Toast.makeText(EventDetailsActivity.this, "Successfully subscribed to event", Toast.LENGTH_SHORT).show();
+                EventReminder.scheduleReminder(EventDetailsActivity.this, eventId, currentEvent.eventName, currentEvent.locationName, currentEvent.startTime);
 
-                    } else {
+                Toast.makeText(EventDetailsActivity.this, "Successfully subscribed to event", Toast.LENGTH_SHORT).show();
 
-                        Toast.makeText(EventDetailsActivity.this, "Subscription failed: " + task.getException().getMessage(), Toast.LENGTH_LONG).show();
-                    }
-                });
+            } else {
+
+                String errorMessage = task.getException() != null ? task.getException().getMessage() : "Unknown error";
+
+                Toast.makeText(EventDetailsActivity.this, "Subscription failed: " + errorMessage, Toast.LENGTH_LONG).show();
+            }
+        });
     }
 
     private void unsubscribeFromEvent() {
@@ -196,33 +219,42 @@ public class EventDetailsActivity extends AppCompatActivity {
 
         subscriptionsRef.child(eventId).removeValue().addOnCompleteListener(task -> {
 
-                    subscriptionRequestInProgress = false;
-                    subscribeButton.setEnabled(true);
+            subscriptionRequestInProgress = false;
+            subscribeButton.setEnabled(true);
 
-                    if (task.isSuccessful()) {
+            if (task.isSuccessful()) {
 
-                        isSubscribed = false;
+                isSubscribed = false;
+                updateSubscribeButton();
 
-                        updateSubscribeButton();
+                EventReminder.cancelReminder(EventDetailsActivity.this, eventId);
 
-                        Toast.makeText(EventDetailsActivity.this, "Unsubscribed from event", Toast.LENGTH_SHORT).show();
+                Toast.makeText(EventDetailsActivity.this, "Unsubscribed from event", Toast.LENGTH_SHORT).show();
 
-                    } else {
+            } else {
 
-                        Toast.makeText(EventDetailsActivity.this, "Unable to unsubscribe: " + task.getException().getMessage(), Toast.LENGTH_LONG).show();
-                    }
-                });
+                String errorMessage = task.getException() != null ? task.getException().getMessage() : "Unknown error";
+
+                Toast.makeText(EventDetailsActivity.this, "Unable to unsubscribe: " + errorMessage, Toast.LENGTH_LONG).show();
+            }
+        });
+    }
+
+    private void requestNotificationPermission() {
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+
+            if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+
+                notificationPermissionLauncher.launch(
+                        Manifest.permission.POST_NOTIFICATIONS
+                );
+            }
+        }
     }
 
     private void updateSubscribeButton() {
 
-        if (isSubscribed) {
-
-            subscribeButton.setText("Unsubscribe");
-
-        } else {
-
-            subscribeButton.setText("Subscribe to Event");
-        }
+        subscribeButton.setText(isSubscribed ? "Unsubscribe" : "Subscribe to Event");
     }
 }

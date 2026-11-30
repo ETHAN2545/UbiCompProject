@@ -3,6 +3,8 @@
     xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
 
     <application
         android:allowBackup="true"
@@ -83,6 +85,12 @@
 
         <activity
             android:name=".activities.MySubscriptionsActivity"
+            android:exported="false" />
+
+
+        <receiver
+            android:name=".utils.EventReminderReceiver"
+            android:enabled="true"
             android:exported="false" />
 
     </application>
