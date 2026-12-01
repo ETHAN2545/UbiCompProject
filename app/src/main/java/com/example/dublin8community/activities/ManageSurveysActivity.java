@@ -49,7 +49,10 @@ public class ManageSurveysActivity extends AppCompatActivity {
         surveysRef = FirebaseDatabase.getInstance().getReference("surveys");
 
         addSurveyButton.setOnClickListener(v -> {
-            Toast.makeText(this, "The Add Survey screen will be implemented in the next step.", Toast.LENGTH_SHORT).show();
+
+            Intent intent = new Intent(ManageSurveysActivity.this, AddSurveyActivity.class);
+
+            startActivity(intent);
         });
     }
 

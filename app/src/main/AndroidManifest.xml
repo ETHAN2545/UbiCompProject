@@ -99,6 +99,10 @@
             android:name=".activities.ManageSurveysActivity"
             android:exported="false" />
 
+        <activity
+            android:name=".activities.AddSurveyActivity"
+            android:exported="false" />
+
         <receiver
             android:name=".utils.EventReminderReceiver"
             android:enabled="true"
