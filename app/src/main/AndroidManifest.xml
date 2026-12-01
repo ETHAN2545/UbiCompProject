@@ -91,6 +91,10 @@
             android:name=".activities.MyRemindersActivity"
             android:exported="false" />
 
+        <activity
+            android:name=".activities.CalendarActivity"
+            android:exported="false" />
+
         <receiver
             android:name=".utils.EventReminderReceiver"
             android:enabled="true"
