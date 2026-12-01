@@ -8,6 +8,7 @@ import android.widget.TextView;
 import androidx.appcompat.app.AppCompatActivity;
 
 import com.example.dublin8community.MainActivity;
+import com.example.dublin8community.activities.ManageSurveysActivity;
 import com.example.dublin8community.R;
 import com.google.firebase.auth.FirebaseAuth;
 
@@ -17,6 +18,7 @@ public class AdminDashboardActivity extends AppCompatActivity {
 
     private Button manageEventsButton;
     private Button manageServicesButton;
+    private Button manageSurveysButton;
     private Button logoutButton;
 
     @Override
@@ -28,6 +30,7 @@ public class AdminDashboardActivity extends AppCompatActivity {
 
         manageEventsButton = findViewById(R.id.manageEventsButton);
         manageServicesButton = findViewById(R.id.manageServicesButton);
+        manageSurveysButton = findViewById(R.id.manageSurveysButton);
         logoutButton = findViewById(R.id.logoutButton);
 
         welcomeText.setText("Administrator Dashboard");
@@ -46,6 +49,13 @@ public class AdminDashboardActivity extends AppCompatActivity {
         manageServicesButton.setOnClickListener(v -> {
 
             Intent intent = new Intent(AdminDashboardActivity.this, ManageServicesActivity.class);
+
+            startActivity(intent);
+        });
+
+        manageSurveysButton.setOnClickListener(v -> {
+
+            Intent intent = new Intent(AdminDashboardActivity.this, ManageSurveysActivity.class);
 
             startActivity(intent);
         });

@@ -95,6 +95,10 @@
             android:name=".activities.CalendarActivity"
             android:exported="false" />
 
+        <activity
+            android:name=".activities.ManageSurveysActivity"
+            android:exported="false" />
+
         <receiver
             android:name=".utils.EventReminderReceiver"
             android:enabled="true"
