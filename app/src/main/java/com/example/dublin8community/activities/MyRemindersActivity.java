@@ -1,5 +1,6 @@
 package com.example.dublin8community.activities;
 
+import android.content.Intent;
 import android.os.Bundle;
 import android.widget.ArrayAdapter;
 import android.widget.ListView;
@@ -11,6 +12,8 @@ import androidx.core.app.NotificationManagerCompat;
 
 import com.example.dublin8community.R;
 import com.example.dublin8community.models.Event;
+import com.example.dublin8community.utils.EventReminder;
+
 import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.database.DataSnapshot;
 import com.google.firebase.database.DatabaseError;
@@ -18,7 +21,6 @@ import com.google.firebase.database.DatabaseReference;
 import com.google.firebase.database.FirebaseDatabase;
 import com.google.firebase.database.ValueEventListener;
 
-import android.content.Intent;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Date;
@@ -33,9 +35,9 @@ public class MyRemindersActivity extends AppCompatActivity {
     private DatabaseReference eventsRef;
 
     private ArrayList<String> reminderList;
-    private ArrayAdapter<String> adapter;
-
     private ArrayList<String> eventIds;
+
+    private ArrayAdapter<String> adapter;
 
     private boolean notificationsEnabled;
 
@@ -68,8 +70,6 @@ public class MyRemindersActivity extends AppCompatActivity {
 
         eventsRef = FirebaseDatabase.getInstance().getReference("events");
 
-        notificationsEnabled = NotificationManagerCompat.from(this).areNotificationsEnabled();
-
         remindersListView.setOnItemClickListener((parent, view, position, id) -> {
 
             if (position < eventIds.size()) {
@@ -88,6 +88,8 @@ public class MyRemindersActivity extends AppCompatActivity {
     protected void onStart() {
         super.onStart();
 
+        notificationsEnabled = NotificationManagerCompat.from(this).areNotificationsEnabled();
+
         loadReminders();
     }
 
@@ -100,6 +102,7 @@ public class MyRemindersActivity extends AppCompatActivity {
 
                 reminderList.clear();
                 eventIds.clear();
+
                 adapter.notifyDataSetChanged();
 
                 if (!snapshot.exists()) {
@@ -140,6 +143,8 @@ public class MyRemindersActivity extends AppCompatActivity {
                     return;
                 }
 
+                event.eventId = eventId;
+
                 long currentTime = System.currentTimeMillis();
 
                 long reminderTime = event.startTime - (60 * 60 * 1000);
@@ -154,15 +159,28 @@ public class MyRemindersActivity extends AppCompatActivity {
 
                 if (!notificationsEnabled) {
 
+                    EventReminder.cancelReminder(MyRemindersActivity.this, eventId);
+
                     status = "Notifications disabled";
 
                 } else if (reminderTime <= currentTime) {
+
+                    EventReminder.cancelReminder(MyRemindersActivity.this, eventId);
 
                     status = "Reminder time has passed";
 
                 } else {
 
-                    status = "Reminder scheduled";
+                    EventReminder.scheduleReminder(MyRemindersActivity.this, eventId, event.eventName, event.locationName, event.startTime);
+
+                    if (EventReminder.isReminderScheduled(MyRemindersActivity.this, eventId)) {
+
+                        status = "Reminder scheduled";
+
+                    } else {
+
+                        status = "Reminder not scheduled";
+                    }
                 }
 
                 String reminderDetails = event.eventName + "\n" + "Location: " + event.locationName + "\n" + "Event starts: " + eventDate + "\n" + "Reminder time: " + reminderDate + "\n" + "Status: " + status + "\n" + "Tap to view event details";
@@ -205,6 +223,7 @@ public class MyRemindersActivity extends AppCompatActivity {
 
         if (subscriptionsRef != null && subscriptionsListener != null) {
             subscriptionsRef.removeEventListener(subscriptionsListener);
+            subscriptionsListener = null;
         }
     }
 }

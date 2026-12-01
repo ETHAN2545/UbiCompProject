@@ -16,6 +16,7 @@ import androidx.core.content.ContextCompat;
 import com.example.dublin8community.R;
 import com.example.dublin8community.models.Event;
 import com.example.dublin8community.utils.EventReminder;
+
 import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.database.DataSnapshot;
 import com.google.firebase.database.DatabaseError;
@@ -50,6 +51,7 @@ public class EventDetailsActivity extends AppCompatActivity {
     private Event currentEvent;
 
     private boolean isSubscribed = false;
+    private boolean remindersEnabled = true;
     private boolean subscriptionRequestInProgress = false;
 
     private ActivityResultLauncher<String> notificationPermissionLauncher;
@@ -59,14 +61,11 @@ public class EventDetailsActivity extends AppCompatActivity {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_event_details);
 
-        notificationPermissionLauncher = registerForActivityResult(
-                new ActivityResultContracts.RequestPermission(),
-                isGranted -> {
-                    if (!isGranted) {
-                        Toast.makeText(this, "Notifications are disabled. You can enable them in Settings.", Toast.LENGTH_LONG).show();
-                    }
-                }
-        );
+        notificationPermissionLauncher = registerForActivityResult(new ActivityResultContracts.RequestPermission(), isGranted -> {
+            if (!isGranted) {
+                Toast.makeText(this, "Notifications are disabled. You can enable them in Settings.", Toast.LENGTH_LONG).show();
+            }
+        });
 
         eventNameText = findViewById(R.id.eventNameText);
         categoryText = findViewById(R.id.categoryText);
@@ -129,6 +128,7 @@ public class EventDetailsActivity extends AppCompatActivity {
                     return;
                 }
 
+                event.eventId = eventId;
                 currentEvent = event;
 
                 eventNameText.setText(event.eventName);
@@ -142,6 +142,8 @@ public class EventDetailsActivity extends AppCompatActivity {
                 startTimeText.setText("Starts: " + dateFormat.format(new Date(event.startTime)));
 
                 endTimeText.setText("Ends: " + dateFormat.format(new Date(event.endTime)));
+
+                refreshReminderIfNeeded();
             }
 
             @Override
@@ -154,22 +156,28 @@ public class EventDetailsActivity extends AppCompatActivity {
 
     private void checkSubscriptionStatus() {
 
-        subscriptionsRef.child(eventId).addListenerForSingleValueEvent(
-                new ValueEventListener() {
+        subscriptionsRef.child(eventId).addListenerForSingleValueEvent(new ValueEventListener() {
 
-                    @Override
-                    public void onDataChange(DataSnapshot snapshot) {
+            @Override
+            public void onDataChange(DataSnapshot snapshot) {
 
-                        isSubscribed = snapshot.exists();
-                        updateSubscribeButton();
-                    }
+                isSubscribed = snapshot.exists();
 
-                    @Override
-                    public void onCancelled(DatabaseError error) {
+                Boolean enabled = snapshot.child("remindersEnabled").getValue(Boolean.class);
 
-                        Toast.makeText(EventDetailsActivity.this, "Unable to check subscription: " + error.getMessage(), Toast.LENGTH_LONG).show();
-                    }
-                });
+                remindersEnabled = enabled == null || enabled;
+
+                updateSubscribeButton();
+
+                refreshReminderIfNeeded();
+            }
+
+            @Override
+            public void onCancelled(DatabaseError error) {
+
+                Toast.makeText(EventDetailsActivity.this, "Unable to check subscription: " + error.getMessage(), Toast.LENGTH_LONG).show();
+            }
+        });
     }
 
     private void subscribeToEvent() {
@@ -195,11 +203,13 @@ public class EventDetailsActivity extends AppCompatActivity {
             if (task.isSuccessful()) {
 
                 isSubscribed = true;
+                remindersEnabled = true;
+
                 updateSubscribeButton();
 
                 requestNotificationPermission();
 
-                EventReminder.scheduleReminder(EventDetailsActivity.this, eventId, currentEvent.eventName, currentEvent.locationName, currentEvent.startTime);
+                refreshReminderIfNeeded();
 
                 Toast.makeText(EventDetailsActivity.this, "Successfully subscribed to event", Toast.LENGTH_SHORT).show();
 
@@ -225,6 +235,8 @@ public class EventDetailsActivity extends AppCompatActivity {
             if (task.isSuccessful()) {
 
                 isSubscribed = false;
+                remindersEnabled = false;
+
                 updateSubscribeButton();
 
                 EventReminder.cancelReminder(EventDetailsActivity.this, eventId);
@@ -240,15 +252,30 @@ public class EventDetailsActivity extends AppCompatActivity {
         });
     }
 
+    private void refreshReminderIfNeeded() {
+
+        if (currentEvent == null || eventId == null) {
+            return;
+        }
+
+        if (isSubscribed && remindersEnabled) {
+
+            EventReminder.scheduleReminder(EventDetailsActivity.this, eventId, currentEvent.eventName, currentEvent.locationName, currentEvent.startTime);
+
+        } else {
+
+            EventReminder.cancelReminder(EventDetailsActivity.this, eventId
+            );
+        }
+    }
+
     private void requestNotificationPermission() {
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
 
             if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
 
-                notificationPermissionLauncher.launch(
-                        Manifest.permission.POST_NOTIFICATIONS
-                );
+                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS);
             }
         }
     }

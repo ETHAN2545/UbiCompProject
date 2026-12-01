@@ -2,16 +2,18 @@ package com.example.dublin8community.activities;
 
 import android.content.Intent;
 import android.os.Bundle;
-import android.widget.Button;
 import android.widget.ListView;
 import android.widget.TextView;
 import android.widget.Toast;
+import android.app.AlertDialog;
 
 import androidx.appcompat.app.AppCompatActivity;
 
 import com.example.dublin8community.R;
 import com.example.dublin8community.adapters.EventAdapter;
 import com.example.dublin8community.models.Event;
+import com.example.dublin8community.utils.EventReminder;
+
 import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.database.DataSnapshot;
 import com.google.firebase.database.DatabaseError;
@@ -20,7 +22,6 @@ import com.google.firebase.database.FirebaseDatabase;
 import com.google.firebase.database.ValueEventListener;
 
 import java.util.ArrayList;
-import java.util.List;
 
 public class MySubscriptionsActivity extends AppCompatActivity {
 
@@ -30,8 +31,8 @@ public class MySubscriptionsActivity extends AppCompatActivity {
     private DatabaseReference subscriptionsRef;
     private DatabaseReference eventsRef;
 
-    private List<Event> eventList;
-    private EventAdapter eventAdapter;
+    private ArrayList<Event> eventList;
+    private EventAdapter adapter;
 
     private ValueEventListener subscriptionsListener;
 
@@ -42,6 +43,11 @@ public class MySubscriptionsActivity extends AppCompatActivity {
 
         subscriptionsListView = findViewById(R.id.subscriptionsListView);
         emptySubscriptionsText = findViewById(R.id.emptySubscriptionsText);
+
+        eventList = new ArrayList<>();
+
+        adapter = new EventAdapter(this, eventList);
+        subscriptionsListView.setAdapter(adapter);
 
         String userId = FirebaseAuth.getInstance().getUid();
 
@@ -55,27 +61,20 @@ public class MySubscriptionsActivity extends AppCompatActivity {
 
         eventsRef = FirebaseDatabase.getInstance().getReference("events");
 
-        eventList = new ArrayList<>();
-
-        eventAdapter = new EventAdapter(this, eventList);
-        subscriptionsListView.setAdapter(eventAdapter);
-
         subscriptionsListView.setOnItemClickListener((parent, view, position, id) -> {
 
-            Event selectedEvent = eventList.get(position);
+            Event event = eventList.get(position);
 
             Intent intent = new Intent(MySubscriptionsActivity.this, EventDetailsActivity.class);
 
-            intent.putExtra("eventId", selectedEvent.eventId);
-
+            intent.putExtra("eventId", event.eventId);
             startActivity(intent);
         });
 
         subscriptionsListView.setOnItemLongClickListener((parent, view, position, id) -> {
 
-            Event selectedEvent = eventList.get(position);
-
-            confirmUnsubscribe(selectedEvent);
+            Event event = eventList.get(position);
+            confirmUnsubscribe(event);
 
             return true;
         });
@@ -84,6 +83,7 @@ public class MySubscriptionsActivity extends AppCompatActivity {
     @Override
     protected void onStart() {
         super.onStart();
+
         loadSubscriptions();
     }
 
@@ -95,30 +95,27 @@ public class MySubscriptionsActivity extends AppCompatActivity {
             public void onDataChange(DataSnapshot snapshot) {
 
                 eventList.clear();
-
-                eventAdapter.notifyDataSetChanged();
+                adapter.notifyDataSetChanged();
 
                 if (!snapshot.exists()) {
                     updateEmptyMessage();
                     return;
                 }
 
-                for (DataSnapshot subscriptionSnapshot : snapshot.getChildren()) {
+                for (DataSnapshot subscription : snapshot.getChildren()) {
 
-                    String eventId = subscriptionSnapshot.getKey();
+                    String eventId = subscription.getKey();
 
                     if (eventId != null) {
                         loadSubscribedEvent(eventId);
                     }
                 }
-
-                updateEmptyMessage();
             }
 
             @Override
             public void onCancelled(DatabaseError error) {
 
-                Toast.makeText(MySubscriptionsActivity.this, "Failed to load subscriptions: " + error.getMessage(), Toast.LENGTH_LONG).show();
+                Toast.makeText(MySubscriptionsActivity.this, "Unable to load subscriptions: " + error.getMessage(), Toast.LENGTH_LONG).show();
             }
         };
 
@@ -127,58 +124,61 @@ public class MySubscriptionsActivity extends AppCompatActivity {
 
     private void loadSubscribedEvent(String eventId) {
 
-        eventsRef.child(eventId).addListenerForSingleValueEvent(
-                new ValueEventListener() {
+        eventsRef.child(eventId).addListenerForSingleValueEvent(new ValueEventListener() {
 
-                    @Override
-                    public void onDataChange(DataSnapshot snapshot) {
+            @Override
+            public void onDataChange(DataSnapshot snapshot) {
 
-                        Event event = snapshot.getValue(Event.class);
+                Event event = snapshot.getValue(Event.class);
 
-                        if (event != null) {
+                if (event == null) {
+                    return;
+                }
 
-                            event.eventId = eventId;
+                event.eventId = eventId;
 
-                            boolean alreadyAdded = false;
-
-                            for (Event existingEvent : eventList) {
-                                if (eventId.equals(existingEvent.eventId)) {
-                                    alreadyAdded = true;
-                                    break;
-                                }
-                            }
-
-                            if (!alreadyAdded) {
-                                eventList.add(event);
-                            }
-                        }
-
-                        eventAdapter.notifyDataSetChanged();
-                        updateEmptyMessage();
-                    }
-
-                    @Override
-                    public void onCancelled(DatabaseError error) {
-
-                        Toast.makeText(MySubscriptionsActivity.this, "Unable to load event: " + error.getMessage(), Toast.LENGTH_SHORT).show();
+                for (Event existingEvent : eventList) {
+                    if (existingEvent.eventId.equals(eventId)) {
+                        return;
                     }
                 }
-        );
+
+                eventList.add(event);
+
+                adapter.notifyDataSetChanged();
+                updateEmptyMessage();
+            }
+
+            @Override
+            public void onCancelled(DatabaseError error) {
+
+                Toast.makeText(MySubscriptionsActivity.this, "Unable to load event: " + error.getMessage(), Toast.LENGTH_SHORT).show();
+            }
+        });
     }
 
     private void confirmUnsubscribe(Event event) {
 
-        new android.app.AlertDialog.Builder(this).setTitle("Unsubscribe").setMessage("Are you sure you want to unsubscribe from " + event.eventName + "?").setPositiveButton("Unsubscribe", (dialog, which) -> {
+        new AlertDialog.Builder(this).setTitle("Unsubscribe from Event").setMessage("Are you sure you want to unsubscribe from " + event.eventName + "?").setPositiveButton("Unsubscribe", (dialog, which) -> {
 
             subscriptionsRef.child(event.eventId).removeValue().addOnCompleteListener(task -> {
 
                 if (task.isSuccessful()) {
 
+                    EventReminder.cancelReminder(MySubscriptionsActivity.this, event.eventId);
+
+                    eventList.remove(event);
+
+                    adapter.notifyDataSetChanged();
+                    updateEmptyMessage();
+
                     Toast.makeText(MySubscriptionsActivity.this, "Successfully unsubscribed", Toast.LENGTH_SHORT).show();
 
                 } else {
 
-                    Toast.makeText(MySubscriptionsActivity.this, "Failed to unsubscribe", Toast.LENGTH_SHORT).show();
+                    String errorMessage = task.getException() != null ? task.getException().getMessage() : "Unknown error";
+
+                    Toast.makeText(MySubscriptionsActivity.this, "Failed to unsubscribe: " + errorMessage, Toast.LENGTH_LONG).show();
                 }
             });
         })
@@ -191,12 +191,11 @@ public class MySubscriptionsActivity extends AppCompatActivity {
         if (eventList.isEmpty()) {
 
             emptySubscriptionsText.setVisibility(TextView.VISIBLE);
-            subscriptionsListView.setVisibility(ListView.GONE);
+            emptySubscriptionsText.setText("You have not subscribed to any events.");
 
         } else {
 
             emptySubscriptionsText.setVisibility(TextView.GONE);
-            subscriptionsListView.setVisibility(ListView.VISIBLE);
         }
     }
 
@@ -204,8 +203,9 @@ public class MySubscriptionsActivity extends AppCompatActivity {
     protected void onStop() {
         super.onStop();
 
-        if (subscriptionsListener != null) {
+        if (subscriptionsRef != null && subscriptionsListener != null) {
             subscriptionsRef.removeEventListener(subscriptionsListener);
+            subscriptionsListener = null;
         }
     }
 }
