@@ -9,6 +9,7 @@ import android.widget.Spinner;
 import android.widget.ArrayAdapter;
 import android.widget.TextView;
 import android.widget.Toast;
+import android.widget.AdapterView;
 
 import androidx.appcompat.app.AppCompatActivity;
 
@@ -17,8 +18,11 @@ import com.example.dublin8community.models.Survey;
 import com.example.dublin8community.models.SurveyQuestion;
 
 import com.google.firebase.auth.FirebaseAuth;
+import com.google.firebase.database.DataSnapshot;
+import com.google.firebase.database.DatabaseError;
 import com.google.firebase.database.DatabaseReference;
 import com.google.firebase.database.FirebaseDatabase;
+import com.google.firebase.database.ValueEventListener;
 
 import java.util.ArrayList;
 
@@ -43,7 +47,11 @@ public class AddSurveyActivity extends AppCompatActivity {
 
     private ArrayList<SurveyQuestion> questionList;
 
+    private String surveyId;
+
     private int questionCounter = 1;
+
+    private boolean isEditing = false;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -69,6 +77,27 @@ public class AddSurveyActivity extends AppCompatActivity {
 
         questionList = new ArrayList<>();
 
+        setupQuestionTypeSpinner();
+
+        surveyId = getIntent().getStringExtra("surveyId");
+
+        if (surveyId != null) {
+
+            isEditing = true;
+
+            setTitle("Edit Survey");
+            saveSurveyButton.setText("Update Survey");
+
+            loadSurvey(surveyId);
+        }
+
+        addQuestionButton.setOnClickListener(v -> addQuestion());
+
+        saveSurveyButton.setOnClickListener(v -> saveSurvey());
+    }
+
+    private void setupQuestionTypeSpinner() {
+
         String[] questionTypes = {"Multiple Choice", "Written Answer"};
 
         ArrayAdapter<String> questionTypeAdapter = new ArrayAdapter<>(this, android.R.layout.simple_spinner_item, questionTypes);
@@ -77,26 +106,66 @@ public class AddSurveyActivity extends AppCompatActivity {
 
         questionTypeSpinner.setAdapter(questionTypeAdapter);
 
-        questionTypeSpinner.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener() {
+        questionTypeSpinner.setOnItemSelectedListener(
+                new AdapterView.OnItemSelectedListener() {
+
+                    @Override
+                    public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
+
+                        if (position == 0) {
+                            questionOptionsInput.setVisibility(View.VISIBLE);
+                        } else {
+                            questionOptionsInput.setVisibility(View.GONE);
+                        }
+                    }
+
+                    @Override
+                    public void onNothingSelected(AdapterView<?> parent) {
+                    }
+                }
+        );
+    }
+
+    private void loadSurvey(String surveyId) {
+
+        surveysRef.child(surveyId).addListenerForSingleValueEvent(new ValueEventListener() {
 
             @Override
-            public void onItemSelected(android.widget.AdapterView<?> parent, View view, int position, long id) {
+            public void onDataChange(DataSnapshot snapshot) {
 
-                if (position == 0) {
-                    questionOptionsInput.setVisibility(View.VISIBLE);
-                } else {
-                    questionOptionsInput.setVisibility(View.GONE);
+                Survey survey = snapshot.getValue(Survey.class);
+
+                if (survey == null) {
+
+                    Toast.makeText(AddSurveyActivity.this, "Survey could not be found", Toast.LENGTH_SHORT).show();
+
+                    finish();
+                    return;
                 }
+
+                surveyTitleInput.setText(survey.title);
+                surveyDescriptionInput.setText(survey.description);
+
+                activeCheckBox.setChecked(survey.active);
+
+                questionList.clear();
+
+                if (survey.questions != null) {
+
+                    questionList.addAll(survey.questions);
+                }
+
+                questionCounter = questionList.size() + 1;
+
+                updateQuestionsList();
             }
 
             @Override
-            public void onNothingSelected(android.widget.AdapterView<?> parent) {
+            public void onCancelled(DatabaseError error) {
+
+                Toast.makeText(AddSurveyActivity.this, "Unable to load survey: " + error.getMessage(), Toast.LENGTH_LONG).show();
             }
         });
-
-        addQuestionButton.setOnClickListener(v -> addQuestion());
-
-        saveSurveyButton.setOnClickListener(v -> saveSurvey());
     }
 
     private void addQuestion() {
@@ -175,12 +244,16 @@ public class AddSurveyActivity extends AppCompatActivity {
 
             builder.append(i + 1).append(". ").append(question.questionText).append("\n");
 
-            if (question.questionType.equals("multiple_choice")) {
+            if ("multiple_choice".equals(question.questionType)) {
 
                 builder.append("   Type: Multiple Choice\n");
 
-                for (String option : question.options) {
-                    builder.append("   - ").append(option).append("\n");
+                if (question.options != null) {
+
+                    for (String option : question.options) {
+
+                        builder.append("   - ").append(option).append("\n");
+                    }
                 }
 
             } else {
@@ -189,6 +262,10 @@ public class AddSurveyActivity extends AppCompatActivity {
             }
 
             builder.append("\n");
+        }
+
+        if (questionList.isEmpty()) {
+            builder.append("No questions added yet.");
         }
 
         questionsListText.setText(builder.toString());
@@ -224,14 +301,17 @@ public class AddSurveyActivity extends AppCompatActivity {
             return;
         }
 
-        String surveyId = surveysRef.push().getKey();
+        if (!isEditing) {
 
-        if (surveyId == null) {
-            Toast.makeText(this, "Unable to generate survey ID", Toast.LENGTH_SHORT).show();
-            return;
+            surveyId = surveysRef.push().getKey();
+
+            if (surveyId == null) {
+                Toast.makeText(this, "Unable to generate survey ID", Toast.LENGTH_SHORT).show();
+                return;
+            }
         }
 
-        Survey survey = new Survey(surveyId, title, description, activeCheckBox.isChecked(), userId, System.currentTimeMillis(), questionList);
+        Survey survey = new Survey(surveyId, title, description, activeCheckBox.isChecked(), isEditing ? getIntent().getStringExtra("createdBy") : userId, System.currentTimeMillis(), questionList);
 
         saveSurveyButton.setEnabled(false);
 
@@ -241,7 +321,9 @@ public class AddSurveyActivity extends AppCompatActivity {
 
             if (task.isSuccessful()) {
 
-                Toast.makeText(AddSurveyActivity.this, "Survey created successfully", Toast.LENGTH_LONG).show();
+                String message = isEditing ? "Survey updated successfully" : "Survey created successfully";
+
+                Toast.makeText(AddSurveyActivity.this, message, Toast.LENGTH_LONG).show();
 
                 finish();
 
