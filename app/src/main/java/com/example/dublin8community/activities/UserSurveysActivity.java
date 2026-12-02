@@ -98,14 +98,24 @@ public class UserSurveysActivity extends AppCompatActivity {
         surveysRef.addValueEventListener(surveysListener);
     }
 
+
     private void showSurveyDetails(Survey survey) {
 
         int questionCount = survey.questions == null ? 0 : survey.questions.size();
 
         String message = survey.description + "\n\nNumber of questions: " + questionCount;
 
-        new AlertDialog.Builder(this).setTitle(survey.title).setMessage(message).setPositiveButton("OK", null).show();
+        new AlertDialog.Builder(this).setTitle(survey.title).setMessage(message).setPositiveButton("Start Survey", (dialog, which) -> {
+
+            Intent intent = new Intent(UserSurveysActivity.this, CompleteSurveyActivity.class);
+
+            intent.putExtra("surveyId", survey.surveyId);
+            startActivity(intent);
+        })
+                .setNegativeButton("Cancel", null)
+                .show();
     }
+
 
     private void updateEmptyMessage() {
 
