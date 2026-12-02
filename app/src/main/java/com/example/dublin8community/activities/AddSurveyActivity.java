@@ -2,14 +2,14 @@ package com.example.dublin8community.activities;
 
 import android.os.Bundle;
 import android.view.View;
+import android.widget.AdapterView;
+import android.widget.ArrayAdapter;
 import android.widget.Button;
 import android.widget.CheckBox;
 import android.widget.EditText;
 import android.widget.Spinner;
-import android.widget.ArrayAdapter;
 import android.widget.TextView;
 import android.widget.Toast;
-import android.widget.AdapterView;
 
 import androidx.appcompat.app.AppCompatActivity;
 
@@ -48,6 +48,9 @@ public class AddSurveyActivity extends AppCompatActivity {
     private ArrayList<SurveyQuestion> questionList;
 
     private String surveyId;
+    private String createdBy;
+
+    private long createdAt;
 
     private int questionCounter = 1;
 
@@ -89,6 +92,11 @@ public class AddSurveyActivity extends AppCompatActivity {
             saveSurveyButton.setText("Update Survey");
 
             loadSurvey(surveyId);
+
+        } else {
+
+            setTitle("Create Survey");
+            saveSurveyButton.setText("Save Survey");
         }
 
         addQuestionButton.setOnClickListener(v -> addQuestion());
@@ -113,8 +121,11 @@ public class AddSurveyActivity extends AppCompatActivity {
                     public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
 
                         if (position == 0) {
+
                             questionOptionsInput.setVisibility(View.VISIBLE);
+
                         } else {
+
                             questionOptionsInput.setVisibility(View.GONE);
                         }
                     }
@@ -144,9 +155,13 @@ public class AddSurveyActivity extends AppCompatActivity {
                 }
 
                 surveyTitleInput.setText(survey.title);
+
                 surveyDescriptionInput.setText(survey.description);
 
                 activeCheckBox.setChecked(survey.active);
+
+                createdBy = survey.createdBy;
+                createdAt = survey.createdAt;
 
                 questionList.clear();
 
@@ -177,6 +192,7 @@ public class AddSurveyActivity extends AppCompatActivity {
         ArrayList<String> options = new ArrayList<>();
 
         if (questionText.isEmpty()) {
+
             questionTextInput.setError("Enter a question");
             questionTextInput.requestFocus();
             return;
@@ -189,7 +205,9 @@ public class AddSurveyActivity extends AppCompatActivity {
             String optionsText = questionOptionsInput.getText().toString().trim();
 
             if (optionsText.isEmpty()) {
+
                 questionOptionsInput.setError("Enter at least two answer options");
+
                 questionOptionsInput.requestFocus();
                 return;
             }
@@ -201,12 +219,15 @@ public class AddSurveyActivity extends AppCompatActivity {
                 String cleanedOption = option.trim();
 
                 if (!cleanedOption.isEmpty()) {
+
                     options.add(cleanedOption);
                 }
             }
 
             if (options.size() < 2) {
+
                 questionOptionsInput.setError("A multiple-choice question needs at least two options");
+
                 questionOptionsInput.requestFocus();
                 return;
             }
@@ -265,6 +286,7 @@ public class AddSurveyActivity extends AppCompatActivity {
         }
 
         if (questionList.isEmpty()) {
+
             builder.append("No questions added yet.");
         }
 
@@ -278,26 +300,33 @@ public class AddSurveyActivity extends AppCompatActivity {
         String description = surveyDescriptionInput.getText().toString().trim();
 
         if (title.isEmpty()) {
+
             surveyTitleInput.setError("Enter a survey title");
             surveyTitleInput.requestFocus();
             return;
         }
 
         if (description.isEmpty()) {
+
             surveyDescriptionInput.setError("Enter a survey description");
+
             surveyDescriptionInput.requestFocus();
             return;
         }
 
         if (questionList.isEmpty()) {
+
             Toast.makeText(this, "Add at least one question before saving", Toast.LENGTH_SHORT).show();
+
             return;
         }
 
         String userId = FirebaseAuth.getInstance().getUid();
 
         if (userId == null) {
+
             Toast.makeText(this, "Please log in first", Toast.LENGTH_SHORT).show();
+
             return;
         }
 
@@ -306,12 +335,17 @@ public class AddSurveyActivity extends AppCompatActivity {
             surveyId = surveysRef.push().getKey();
 
             if (surveyId == null) {
+
                 Toast.makeText(this, "Unable to generate survey ID", Toast.LENGTH_SHORT).show();
+
                 return;
             }
+
+            createdBy = userId;
+            createdAt = System.currentTimeMillis();
         }
 
-        Survey survey = new Survey(surveyId, title, description, activeCheckBox.isChecked(), isEditing ? getIntent().getStringExtra("createdBy") : userId, System.currentTimeMillis(), questionList);
+        Survey survey = new Survey(surveyId, title, description, activeCheckBox.isChecked(), createdBy, createdAt, questionList);
 
         saveSurveyButton.setEnabled(false);
 
