@@ -6,12 +6,14 @@ import android.widget.Button;
 import android.widget.ListView;
 import android.widget.TextView;
 import android.widget.Toast;
+import android.app.AlertDialog;
 
 import androidx.appcompat.app.AppCompatActivity;
 
 import com.example.dublin8community.R;
 import com.example.dublin8community.adapters.SurveyAdapter;
 import com.example.dublin8community.models.Survey;
+
 import com.google.firebase.database.DataSnapshot;
 import com.google.firebase.database.DatabaseError;
 import com.google.firebase.database.DatabaseReference;
@@ -53,6 +55,13 @@ public class ManageSurveysActivity extends AppCompatActivity {
             Intent intent = new Intent(ManageSurveysActivity.this, AddSurveyActivity.class);
 
             startActivity(intent);
+        });
+
+        surveysListView.setOnItemClickListener((parent, view, position, id) -> {
+
+            Survey survey = surveyList.get(position);
+
+            showSurveyOptions(survey);
         });
     }
 
@@ -101,6 +110,77 @@ public class ManageSurveysActivity extends AppCompatActivity {
         };
 
         surveysRef.addValueEventListener(surveysListener);
+    }
+
+    private void showSurveyOptions(Survey survey) {
+
+        String[] options = {"Edit Survey", survey.active ? "Deactivate Survey" : "Activate Survey", "Delete Survey"};
+
+        new AlertDialog.Builder(this).setTitle(survey.title).setItems(options, (dialog, which) -> {
+
+            if (which == 0) {
+
+                editSurvey(survey);
+
+            } else if (which == 1) {
+
+                changeSurveyStatus(survey);
+
+            } else if (which == 2) {
+
+                confirmDeleteSurvey(survey);
+            }
+        })
+                .setNegativeButton("Cancel", null)
+                .show();
+    }
+
+    private void editSurvey(Survey survey) {
+
+        Intent intent = new Intent(ManageSurveysActivity.this, AddSurveyActivity.class);
+
+        intent.putExtra("surveyId", survey.surveyId);
+
+        startActivity(intent);
+    }
+
+    private void changeSurveyStatus(Survey survey) {
+
+        boolean newStatus = !survey.active;
+
+        surveysRef.child(survey.surveyId).child("active").setValue(newStatus).addOnCompleteListener(task -> {
+
+            if (task.isSuccessful()) {
+
+                String message = newStatus ? "Survey activated successfully" : "Survey deactivated successfully";
+
+                Toast.makeText(this, message, Toast.LENGTH_SHORT).show();
+
+            } else {
+
+                Toast.makeText(this, "Unable to update survey status", Toast.LENGTH_SHORT).show();
+            }
+        });
+    }
+
+    private void confirmDeleteSurvey(Survey survey) {
+
+        new AlertDialog.Builder(this).setTitle("Delete Survey").setMessage("Are you sure you want to delete \"" + survey.title + "\"?").setPositiveButton("Delete", (dialog, which) -> {
+
+            surveysRef.child(survey.surveyId).removeValue().addOnCompleteListener(task -> {
+
+                if (task.isSuccessful()) {
+
+                    Toast.makeText(this, "Survey deleted successfully", Toast.LENGTH_SHORT).show();
+
+                } else {
+
+                    Toast.makeText(this, "Unable to delete survey", Toast.LENGTH_SHORT).show();
+                }
+            });
+        })
+                .setNegativeButton("Cancel", null)
+                .show();
     }
 
     @Override
