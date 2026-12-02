@@ -9,6 +9,7 @@ import com.google.firebase.auth.FirebaseAuth;
 import com.example.dublin8community.MainActivity;
 import com.example.dublin8community.activities.UserEventsActivity;
 import com.example.dublin8community.activities.CalendarActivity;
+import com.example.dublin8community.activities.UserSurveysActivity;
 
 import androidx.appcompat.app.AppCompatActivity;
 
@@ -22,6 +23,7 @@ public class UserDashboardActivity extends AppCompatActivity {
     private Button eventsMapButton;
     private Button servicesMapButton;
     private Button subscriptionsButton;
+    private Button surveysButton;
     private Button calendarButton;
     private Button remindersButton;
     private Button logoutButton;
@@ -34,6 +36,7 @@ public class UserDashboardActivity extends AppCompatActivity {
         welcomeText = findViewById(R.id.welcomeText);
         eventsButton = findViewById(R.id.eventsButton);
         servicesButton = findViewById(R.id.servicesButton);
+        surveysButton = findViewById(R.id.surveysButton);
         eventsMapButton = findViewById(R.id.eventsMapButton);
         servicesMapButton = findViewById(R.id.servicesMapButton);
         subscriptionsButton = findViewById(R.id.subscriptionsButton);
@@ -54,6 +57,13 @@ public class UserDashboardActivity extends AppCompatActivity {
         servicesButton.setOnClickListener(v -> {
 
             Intent intent = new Intent(UserDashboardActivity.this, UserServicesActivity.class);
+
+            startActivity(intent);
+        });
+
+        surveysButton.setOnClickListener(v -> {
+
+            Intent intent = new Intent(UserDashboardActivity.this, UserSurveysActivity.class);
 
             startActivity(intent);
         });

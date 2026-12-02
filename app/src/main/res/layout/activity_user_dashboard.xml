@@ -34,6 +34,13 @@
         android:layout_height="wrap_content"
         android:text="My Subscriptions" />
 
+
+    <Button
+        android:id="@+id/surveysButton"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="Available Surveys" />
+
     <Button
         android:id="@+id/eventsMapButton"
         android:layout_width="match_parent"
